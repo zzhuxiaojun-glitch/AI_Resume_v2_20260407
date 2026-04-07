@@ -1,0 +1,1173 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>HR智能筛选系统</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f0f2f5;--card:#fff;--border:#e5e9f2;
+  --primary:#2563eb;--primary-h:#1d4ed8;
+  --text:#1e293b;--muted:#64748b;--light:#f8fafc;
+  --success:#16a34a;--warn:#d97706;--danger:#dc2626;
+  --radius:10px;--shadow:0 2px 12px rgba(0,0,0,.08);
+}
+body{font-family:"Segoe UI","Hiragino Sans","Yu Gothic",sans-serif;background:var(--bg);color:var(--text);min-height:100vh;font-size:14px}
+
+/* ── NAV ── */
+nav{background:#1e293b;color:#fff;display:flex;align-items:center;padding:0 24px;height:56px;gap:4px;position:sticky;top:0;z-index:100;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.nav-brand{font-weight:700;font-size:1rem;margin-right:24px;white-space:nowrap;display:flex;align-items:center;gap:8px}
+.nav-brand .dot{width:8px;height:8px;background:#22c55e;border-radius:50%;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.nav-btn{padding:6px 14px;border-radius:6px;border:none;background:transparent;color:#94a3b8;cursor:pointer;font-size:.85rem;font-weight:500;transition:all .15s;white-space:nowrap}
+.nav-btn:hover{background:#334155;color:#fff}
+.nav-btn.active{background:#2563eb;color:#fff}
+.nav-spacer{flex:1}
+.ws-badge{font-size:.72rem;padding:2px 8px;border-radius:20px;background:#334155;color:#94a3b8}
+.ws-badge.connected{background:#14532d;color:#86efac}
+
+/* ── LAYOUT ── */
+main{max-width:1200px;margin:0 auto;padding:24px 20px}
+.page{display:none}.page.active{display:block}
+
+/* ── CARDS ── */
+.card{background:var(--card);border-radius:var(--radius);padding:20px 24px;box-shadow:var(--shadow);margin-bottom:20px}
+.card-title{font-size:.9rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:16px}
+
+/* ── STAT GRID ── */
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px;margin-bottom:20px}
+.stat-card{background:var(--card);border-radius:var(--radius);padding:16px 18px;box-shadow:var(--shadow);border-left:4px solid var(--primary)}
+.stat-card.green{border-left-color:#16a34a}.stat-card.orange{border-left-color:#d97706}
+.stat-card.purple{border-left-color:#7c3aed}.stat-card.red{border-left-color:#dc2626}
+.stat-card.teal{border-left-color:#0891b2}.stat-card.pink{border-left-color:#db2777}
+.stat-val{font-size:1.8rem;font-weight:700;line-height:1}
+.stat-label{font-size:.78rem;color:var(--muted);margin-top:4px}
+
+/* ── CHARTS ── */
+.chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px}
+@media(max-width:720px){.chart-grid{grid-template-columns:1fr}}
+.chart-box{background:var(--card);border-radius:var(--radius);padding:18px 20px;box-shadow:var(--shadow)}
+.chart-box h3{font-size:.85rem;font-weight:600;color:var(--muted);margin-bottom:12px;text-transform:uppercase;letter-spacing:.04em}
+.chart-box canvas{max-height:220px}
+
+/* ── TABLE ── */
+.table-wrap{overflow-x:auto;border-radius:var(--radius);box-shadow:var(--shadow)}
+table{width:100%;border-collapse:collapse;background:var(--card)}
+thead tr{background:#1e293b;color:#fff}
+thead th{padding:11px 14px;text-align:left;font-size:.78rem;font-weight:600;letter-spacing:.04em;white-space:nowrap}
+tbody tr{border-bottom:1px solid var(--border);cursor:pointer;transition:background .12s}
+tbody tr:hover{background:#f1f5ff}
+tbody tr:last-child{border-bottom:none}
+tbody td{padding:11px 14px;font-size:.85rem;vertical-align:middle}
+
+/* ── FILTERS ── */
+.filter-bar{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px;align-items:center}
+.filter-bar input,.filter-bar select{padding:8px 12px;border:1.5px solid var(--border);border-radius:7px;font-size:.85rem;outline:none;background:#fff;color:var(--text);transition:border-color .15s}
+.filter-bar input:focus,.filter-bar select:focus{border-color:var(--primary)}
+.filter-bar input{min-width:200px;flex:1}
+
+/* ── BUTTONS ── */
+.btn{padding:8px 18px;border:none;border-radius:7px;font-size:.85rem;font-weight:600;cursor:pointer;transition:all .15s;display:inline-flex;align-items:center;gap:6px}
+.btn-primary{background:var(--primary);color:#fff}.btn-primary:hover{background:var(--primary-h)}
+.btn-success{background:#16a34a;color:#fff}.btn-success:hover{background:#15803d}
+.btn-danger{background:#dc2626;color:#fff}.btn-danger:hover{background:#b91c1c}
+.btn-ghost{background:#f1f5f9;color:var(--text)}.btn-ghost:hover{background:#e2e8f0}
+.btn-sm{padding:5px 12px;font-size:.78rem}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+
+/* ── BADGES ── */
+.badge{display:inline-block;padding:2px 9px;border-radius:20px;font-size:.75rem;font-weight:600;white-space:nowrap}
+.grade-A{background:#fef3c7;color:#92400e;border:1px solid #fde68a}
+.grade-B{background:#dcfce7;color:#166534;border:1px solid #bbf7d0}
+.grade-C{background:#dbeafe;color:#1e40af;border:1px solid #bfdbfe}
+.grade-D{background:#f3f4f6;color:#374151;border:1px solid #d1d5db}
+.grade-F{background:#fee2e2;color:#991b1b;border:1px solid #fecaca}
+.tier-S{background:#fdf2f8;color:#9d174d;border:1px solid #fbcfe8}
+.tier-A{background:#fff7ed;color:#9a3412;border:1px solid #fed7aa}
+.tier-B{background:#f0fdf4;color:#14532d;border:1px solid #bbf7d0}
+.tier-C{background:#eff6ff;color:#1e3a8a;border:1px solid #bfdbfe}
+.tier-D{background:#f9fafb;color:#6b7280;border:1px solid #e5e7eb}
+.jlpt-N1{background:#fdf2f8;color:#9d174d;border:1px solid #fbcfe8}
+.jlpt-N2{background:#fff7ed;color:#9a3412;border:1px solid #fed7aa}
+.jlpt-N3{background:#f0fdf4;color:#14532d;border:1px solid #bbf7d0}
+.jlpt-N4{background:#eff6ff;color:#1e3a8a;border:1px solid #bfdbfe}
+.jlpt-N5{background:#f5f3ff;color:#4c1d95;border:1px solid #ddd6fe}
+.status-new{background:#eff6ff;color:#1d4ed8}
+.status-screening{background:#fffbeb;color:#92400e}
+.status-shortlisted{background:#f0fdf4;color:#166534}
+.status-interviewed{background:#f5f3ff;color:#5b21b6}
+.status-hired{background:#ecfdf5;color:#065f46}
+.status-rejected{background:#fff1f2;color:#9f1239}
+
+/* ── MODAL ── */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:200;display:none;align-items:center;justify-content:center;padding:20px}
+.modal-overlay.open{display:flex}
+.modal{background:#fff;border-radius:12px;max-width:760px;width:100%;max-height:90vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.2)}
+.modal-header{padding:20px 24px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:#fff;z-index:1}
+.modal-header h2{font-size:1rem;font-weight:700}
+.modal-close{background:none;border:none;font-size:1.4rem;cursor:pointer;color:var(--muted);line-height:1;padding:2px 6px;border-radius:4px}
+.modal-close:hover{background:var(--bg);color:var(--text)}
+.modal-body{padding:20px 24px}
+
+/* ── FORM ── */
+.form-group{margin-bottom:14px}
+.form-group label{display:block;font-size:.8rem;font-weight:600;color:var(--muted);margin-bottom:5px;text-transform:uppercase;letter-spacing:.04em}
+.form-group input,.form-group select,.form-group textarea{width:100%;padding:9px 12px;border:1.5px solid var(--border);border-radius:7px;font-size:.9rem;outline:none;transition:border-color .15s;font-family:inherit}
+.form-group input:focus,.form-group select:focus,.form-group textarea:focus{border-color:var(--primary)}
+.form-group textarea{resize:vertical;min-height:80px}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+
+/* ── SCORE BARS ── */
+.score-section{margin:16px 0}
+.score-row{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.score-label{width:110px;font-size:.8rem;color:var(--muted);flex-shrink:0}
+.score-bar-wrap{flex:1;background:#f1f5f9;border-radius:4px;height:8px;overflow:hidden}
+.score-bar{height:100%;border-radius:4px;transition:width .4s ease}
+.score-num{width:45px;font-size:.82rem;font-weight:600;text-align:right;flex-shrink:0}
+
+/* ── UPLOAD ZONE ── */
+.drop-zone{border:2px dashed var(--border);border-radius:var(--radius);padding:40px 20px;text-align:center;cursor:pointer;transition:all .2s;color:var(--muted)}
+.drop-zone:hover,.drop-zone.drag-over{border-color:var(--primary);background:#eff6ff;color:var(--primary)}
+.drop-zone svg{margin-bottom:10px;opacity:.5}
+.upload-list{margin-top:16px}
+.upload-item{display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--light);border-radius:7px;margin-bottom:8px;font-size:.85rem}
+.upload-item .status{margin-left:auto;font-size:.78rem;font-weight:600}
+.status-uploading{color:var(--primary)}.status-done{color:var(--success)}.status-error{color:var(--danger)}
+
+/* ── EMAIL STATS ── */
+.email-stat-row{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+.email-stat-chip{background:var(--light);border:1px solid var(--border);border-radius:7px;padding:6px 14px;font-size:.82rem}
+.email-stat-chip strong{color:var(--primary);font-size:.95rem}
+
+/* ── WEIGHT SLIDERS ── */
+.weight-row{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.weight-row label{width:110px;font-size:.82rem;color:var(--muted);flex-shrink:0}
+.weight-row input[type=range]{flex:1;accent-color:var(--primary)}
+.weight-val{width:40px;text-align:right;font-size:.85rem;font-weight:700;color:var(--primary)}
+.weight-sum{font-size:.8rem;color:var(--muted);margin-top:4px}
+.weight-sum.warn{color:var(--danger);font-weight:600}
+
+/* ── SKILLS TAGS ── */
+.tag{display:inline-block;padding:2px 8px;border-radius:4px;font-size:.75rem;margin:2px;font-weight:500}
+.tag-must{background:#dcfce7;color:#166534}.tag-nice{background:#dbeafe;color:#1e40af}
+.tag-missing{background:#fee2e2;color:#991b1b}.tag-reject{background:#fef3c7;color:#92400e}
+
+/* ── TOAST ── */
+#toast{position:fixed;bottom:24px;right:24px;z-index:999;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.toast-item{background:#1e293b;color:#fff;padding:10px 18px;border-radius:8px;font-size:.85rem;box-shadow:0 4px 16px rgba(0,0,0,.2);animation:toastIn .25s ease;pointer-events:auto}
+.toast-item.success{background:#166534}.toast-item.error{background:#991b1b}
+@keyframes toastIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+
+/* ── MISC ── */
+.section-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;gap:10px;flex-wrap:wrap}
+.section-header h2{font-size:1rem;font-weight:700}
+.empty-state{text-align:center;padding:48px 20px;color:var(--muted)}
+.empty-state svg{margin-bottom:12px;opacity:.3}
+.divider{height:1px;background:var(--border);margin:16px 0}
+.text-muted{color:var(--muted)}.text-sm{font-size:.8rem}
+.skill-input-wrap{display:flex;gap:8px;margin-bottom:8px}
+.skill-input-wrap input{flex:1}
+.skill-tag-list{display:flex;flex-wrap:wrap;gap:4px;min-height:24px}
+.skill-tag{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:4px;font-size:.78rem;font-weight:500}
+.skill-tag button{background:none;border:none;cursor:pointer;font-size:.9rem;line-height:1;color:inherit;opacity:.7}
+.skill-tag button:hover{opacity:1}
+.pipeline{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:20px}
+.pipeline-stage{flex:0 0 auto;text-align:center;padding:8px 16px;border-radius:8px;background:var(--card);box-shadow:var(--shadow);min-width:90px}
+.pipeline-stage .p-num{font-size:1.4rem;font-weight:700}
+.pipeline-stage .p-label{font-size:.72rem;color:var(--muted);margin-top:2px}
+.pipeline-arrow{display:flex;align-items:center;color:var(--border);font-size:1.1rem;flex-shrink:0}
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-brand">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+    HR筛选系统
+    <div class="dot" id="wsDot" style="background:#dc2626"></div>
+  </div>
+  <button class="nav-btn active" onclick="nav('dashboard')" id="nav-dashboard">📊 Dashboard</button>
+  <button class="nav-btn" onclick="nav('candidates')" id="nav-candidates">👥 候选人</button>
+  <button class="nav-btn" onclick="nav('positions')" id="nav-positions">💼 职位</button>
+  <button class="nav-btn" onclick="nav('upload')" id="nav-upload">📤 上传简历</button>
+  <button class="nav-btn" onclick="nav('email')" id="nav-email">📧 邮件</button>
+  <div class="nav-spacer"></div>
+  <span class="ws-badge" id="wsBadge">WS 断开</span>
+</nav>
+
+<main>
+
+<!-- ═══ DASHBOARD ═══ -->
+<div class="page active" id="page-dashboard">
+  <div class="stat-grid" id="statGrid">
+    <div class="stat-card"><div class="stat-val" id="s-total">-</div><div class="stat-label">候选人总数</div></div>
+    <div class="stat-card green"><div class="stat-val" id="s-gradeA">-</div><div class="stat-label">A 级候选人</div></div>
+    <div class="stat-card orange"><div class="stat-val" id="s-shortlisted">-</div><div class="stat-label">已入围</div></div>
+    <div class="stat-card purple"><div class="stat-val" id="s-interviewed">-</div><div class="stat-label">已面试</div></div>
+    <div class="stat-card teal"><div class="stat-val" id="s-hired">-</div><div class="stat-label">已录用</div></div>
+    <div class="stat-card red"><div class="stat-val" id="s-emails">-</div><div class="stat-label">邮件处理数</div></div>
+  </div>
+
+  <!-- Pipeline -->
+  <div id="pipelineWrap" style="margin-bottom:20px"></div>
+
+  <!-- Charts -->
+  <div class="chart-grid">
+    <div class="chart-box">
+      <h3>候选人状态分布</h3>
+      <canvas id="chartStatus"></canvas>
+    </div>
+    <div class="chart-box">
+      <h3>AI 评级分布</h3>
+      <canvas id="chartGrade"></canvas>
+    </div>
+    <div class="chart-box">
+      <h3>日语能力（JLPT）</h3>
+      <canvas id="chartJlpt"></canvas>
+    </div>
+    <div class="chart-box">
+      <h3>院校层级分布</h3>
+      <canvas id="chartTier"></canvas>
+    </div>
+  </div>
+
+  <!-- Recent candidates -->
+  <div class="card">
+    <div class="card-title">最近入库候选人（前10）</div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>姓名</th><th>院校/层级</th><th>JLPT</th><th>状态</th><th>评分</th><th>时间</th></tr></thead>
+        <tbody id="recentBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ CANDIDATES ═══ -->
+<div class="page" id="page-candidates">
+  <div class="section-header">
+    <h2>👥 候选人管理</h2>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn btn-ghost btn-sm" onclick="exportCsv()">⬇ 导出 CSV</button>
+      <button class="btn btn-primary btn-sm" onclick="loadCandidates()">🔄 刷新</button>
+    </div>
+  </div>
+
+  <div class="filter-bar">
+    <input type="text" id="searchQ" placeholder="搜索姓名或邮箱..." oninput="debouncedSearch()" />
+    <select id="fPosition" onchange="loadCandidates()"><option value="">全部职位</option></select>
+    <select id="fStatus" onchange="loadCandidates()">
+      <option value="">全部状态</option>
+      <option value="new">未处理</option>
+      <option value="screening">筛选中</option>
+      <option value="shortlisted">已入围</option>
+      <option value="interviewed">已面试</option>
+      <option value="hired">已录用</option>
+      <option value="rejected">已淘汰</option>
+    </select>
+    <select id="fGrade" onchange="loadCandidates()">
+      <option value="">全部评级</option>
+      <option value="A">A 级</option><option value="B">B 级</option>
+      <option value="C">C 级</option><option value="D">D 级</option><option value="F">F 级</option>
+    </select>
+    <select id="fTier" onchange="loadCandidates()">
+      <option value="">全部院校层级</option>
+      <option value="S">S（985）</option><option value="A">A（211/双一流）</option>
+      <option value="B">B（省重点）</option><option value="C">C（普通一本）</option><option value="D">D（普通本科）</option>
+    </select>
+    <select id="fJlpt" onchange="loadCandidates()">
+      <option value="">全部 JLPT</option>
+      <option value="N1">N1</option><option value="N2">N2</option>
+      <option value="N3">N3</option><option value="N4">N4</option><option value="N5">N5</option>
+    </select>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>姓名 / 邮箱</th>
+          <th>院校 / 层级</th>
+          <th>JLPT</th>
+          <th>学历 / 专业</th>
+          <th>年龄 / 工作年限</th>
+          <th>赴日意向</th>
+          <th>状态</th>
+          <th>AI 评分 / 评级</th>
+          <th>登录时间</th>
+          <th>操作</th>
+        </tr>
+      </thead>
+      <tbody id="candidatesBody">
+        <tr><td colspan="7" class="empty-state">加载中...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ═══ POSITIONS ═══ -->
+<div class="page" id="page-positions">
+  <div class="section-header">
+    <h2>💼 招聘职位管理</h2>
+    <button class="btn btn-primary btn-sm" onclick="openPositionModal(null)">＋ 新建职位</button>
+  </div>
+  <div id="positionsGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px"></div>
+</div>
+
+<!-- ═══ UPLOAD ═══ -->
+<div class="page" id="page-upload">
+  <div class="section-header"><h2>📤 上传简历</h2></div>
+  <div class="card" style="max-width:640px">
+    <div class="form-row">
+      <div class="form-group">
+        <label>目标职位 *</label>
+        <select id="uploadPosition"><option value="">请选择职位...</option></select>
+      </div>
+      <div class="form-group">
+        <label>候选人姓名 *</label>
+        <input type="text" id="uploadName" placeholder="例：田中太郎" />
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>简历文件（PDF / DOC / DOCX）</label>
+      <div class="drop-zone" id="dropZone" onclick="document.getElementById('fileInput').click()">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <div style="font-weight:600;margin-bottom:4px">点击或拖拽文件到此处</div>
+        <div class="text-sm">支持 PDF、DOC、DOCX</div>
+      </div>
+      <input type="file" id="fileInput" style="display:none" accept=".pdf,.doc,.docx" multiple onchange="handleFiles(this.files)"/>
+    </div>
+
+    <div class="upload-list" id="uploadList"></div>
+    <button class="btn btn-primary" id="uploadBtn" onclick="startUpload()" disabled style="margin-top:8px">开始上传并评分</button>
+  </div>
+</div>
+
+<!-- ═══ EMAIL ═══ -->
+<div class="page" id="page-email">
+  <div class="section-header"><h2>📧 邮件处理</h2></div>
+
+  <div class="card" style="max-width:560px">
+    <div class="card-title">手动触发收件箱轮询</div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>目标职位（简历归入）*</label>
+        <select id="pollPosition"><option value="">请选择职位...</option></select>
+      </div>
+    </div>
+    <p class="text-sm text-muted" style="margin-bottom:14px">将扫描邮箱未读邮件，自动识别、解析简历附件，并触发 AI 评分。</p>
+    <button class="btn btn-primary" id="pollBtn" onclick="triggerPoll()">📬 开始收取邮件</button>
+    <div id="pollResult" style="margin-top:14px"></div>
+  </div>
+
+  <div class="card" id="emailStatsCard" style="display:none">
+    <div class="card-title">邮件处理统计</div>
+    <div id="emailStatsContent"></div>
+  </div>
+
+  <button class="btn btn-ghost btn-sm" onclick="loadEmailStats()" style="margin-bottom:16px">📊 查看邮件统计</button>
+</div>
+
+</main>
+
+<!-- ═══ CANDIDATE DETAIL MODAL ═══ -->
+<div class="modal-overlay" id="candidateModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="modalName">候选人详情</h2>
+      <button class="modal-close" onclick="closeModal('candidateModal')">✕</button>
+    </div>
+    <div class="modal-body" id="modalBody">加载中...</div>
+  </div>
+</div>
+
+<!-- ═══ POSITION MODAL ═══ -->
+<div class="modal-overlay" id="positionModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="posModalTitle">新建职位</h2>
+      <button class="modal-close" onclick="closeModal('positionModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="posId"/>
+      <div class="form-row">
+        <div class="form-group">
+          <label>职位名称 *</label>
+          <input type="text" id="posTitle" placeholder="例：软件工程师"/>
+        </div>
+        <div class="form-group">
+          <label>部门</label>
+          <input type="text" id="posDept" placeholder="例：技术部"/>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>状态</label>
+          <select id="posStatus">
+            <option value="open">开放招聘</option>
+            <option value="draft">草稿</option>
+            <option value="closed">已关闭</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>AI 输出语言</label>
+          <select id="posLocale">
+            <option value="zh">中文</option>
+            <option value="ja">日语</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>职位描述</label>
+        <textarea id="posDesc" rows="3" placeholder="职位职责、要求等..."></textarea>
+      </div>
+
+      <div class="divider"></div>
+      <div style="font-size:.85rem;font-weight:700;margin-bottom:12px;color:var(--muted)">技能配置（AI 评分依据）</div>
+
+      <div class="form-group">
+        <label>必备技能（Must）</label>
+        <div class="skill-input-wrap">
+          <input type="text" id="mustInput" placeholder="输入技能后按 Enter" onkeydown="addSkill(event,'must')"/>
+          <button class="btn btn-success btn-sm" onclick="addSkillBtn('must')">添加</button>
+        </div>
+        <div class="skill-tag-list" id="mustTags"></div>
+      </div>
+      <div class="form-group">
+        <label>加分项（Nice to have）</label>
+        <div class="skill-input-wrap">
+          <input type="text" id="niceInput" placeholder="输入技能后按 Enter" onkeydown="addSkill(event,'nice')"/>
+          <button class="btn btn-ghost btn-sm" onclick="addSkillBtn('nice')">添加</button>
+        </div>
+        <div class="skill-tag-list" id="niceTags"></div>
+      </div>
+      <div class="form-group">
+        <label>排除关键词（Reject）</label>
+        <div class="skill-input-wrap">
+          <input type="text" id="rejectInput" placeholder="输入关键词后按 Enter" onkeydown="addSkill(event,'reject')"/>
+          <button class="btn btn-danger btn-sm" onclick="addSkillBtn('reject')">添加</button>
+        </div>
+        <div class="skill-tag-list" id="rejectTags"></div>
+      </div>
+
+      <div class="divider"></div>
+      <div style="font-size:.85rem;font-weight:700;margin-bottom:10px;color:var(--muted)">AI 评分权重（各项系数之和建议为 1.0）</div>
+      <div class="weight-row">
+        <label>必备技能 (must)</label>
+        <input type="range" min="0" max="1" step="0.05" id="wMust" oninput="updateWeightDisplay()"/>
+        <span class="weight-val" id="wMustVal">0.50</span>
+      </div>
+      <div class="weight-row">
+        <label>加分项 (nice)</label>
+        <input type="range" min="0" max="1" step="0.05" id="wNice" oninput="updateWeightDisplay()"/>
+        <span class="weight-val" id="wNiceVal">0.20</span>
+      </div>
+      <div class="weight-row">
+        <label>院校层级 (edu)</label>
+        <input type="range" min="0" max="1" step="0.05" id="wEdu" oninput="updateWeightDisplay()"/>
+        <span class="weight-val" id="wEduVal">0.20</span>
+      </div>
+      <div class="weight-row">
+        <label>扣分项 (reject)</label>
+        <input type="range" min="0" max="1" step="0.05" id="wReject" oninput="updateWeightDisplay()"/>
+        <span class="weight-val" id="wRejectVal">0.10</span>
+      </div>
+      <div id="weightSumHint" class="weight-sum">当前权重合计：1.00（总分 = must×0.50 + nice×0.20 + edu×0.20 − reject×0.10）</div>
+
+      <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px">
+        <button class="btn btn-ghost" onclick="closeModal('positionModal')">取消</button>
+        <button class="btn btn-primary" onclick="savePosition()">💾 保存</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<script>
+const API = 'http://localhost:3001';
+
+// ── State ──────────────────────────────────────────────
+let positions = [];
+let pendingFiles = [];
+let charts = {};
+let searchTimer = null;
+let currentCandidateId = null;
+
+// ── Nav ────────────────────────────────────────────────
+function nav(page) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('page-' + page).classList.add('active');
+  document.getElementById('nav-' + page).classList.add('active');
+  if (page === 'dashboard') loadDashboard();
+  if (page === 'candidates') loadCandidates();
+  if (page === 'positions') loadPositions();
+  if (page === 'upload' || page === 'email') loadPositionSelects();
+}
+
+// ── Toast ──────────────────────────────────────────────
+function toast(msg, type='') {
+  const el = document.createElement('div');
+  el.className = 'toast-item' + (type ? ' ' + type : '');
+  el.textContent = msg;
+  document.getElementById('toast').appendChild(el);
+  setTimeout(() => el.remove(), 3000);
+}
+
+// ── Modal ──────────────────────────────────────────────
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+
+// ── Close modal on overlay click ──────────────────────
+document.querySelectorAll('.modal-overlay').forEach(o => {
+  o.addEventListener('click', e => { if (e.target === o) o.classList.remove('open'); });
+});
+
+// ── Badges ─────────────────────────────────────────────
+const STATUS_LABEL = {new:'未处理',screening:'筛选中',shortlisted:'已入围',interviewed:'已面试',hired:'已录用',rejected:'已淘汰'};
+const TIER_LABEL = {S:'S（985）',A:'A（211）',B:'B（省重点）',C:'C（普通一本）',D:'D（普通本科）'};
+
+function gradeBadge(g) { return g ? `<span class="badge grade-${g}">${g}</span>` : '<span style="color:#ccc">—</span>'; }
+function tierBadge(t) { return t ? `<span class="badge tier-${t}" title="${TIER_LABEL[t]||''}">${t}</span>` : '<span style="color:#ccc">—</span>'; }
+function jlptBadge(l) { return l ? `<span class="badge jlpt-${l}">${l}</span>` : '<span style="color:#ccc">—</span>'; }
+function statusBadge(s) { return `<span class="badge status-${s||'new'}">${STATUS_LABEL[s]||s}</span>`; }
+function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function fmtDate(s) { return s ? new Date(s).toLocaleDateString('zh-CN') : '—'; }
+function fmtScore(n) { return n != null ? n.toFixed(1) : '—'; }
+
+// ── WebSocket ───────────────────────────────────────────
+function initWS() {
+  const ws = new WebSocket('ws://localhost:3001/ws');
+  ws.onopen = () => {
+    ws.send(JSON.stringify({type:'subscribe',channel:'hr:events'}));
+    document.getElementById('wsDot').style.background='#22c55e';
+    document.getElementById('wsBadge').textContent='WS 已连接';
+    document.getElementById('wsBadge').className='ws-badge connected';
+  };
+  ws.onmessage = e => {
+    try {
+      const ev = JSON.parse(e.data);
+      if (ev.type === 'candidate:new') {
+        toast(`新候选人入库：${ev.name||'未知'}`, 'success');
+        if (document.getElementById('page-candidates').classList.contains('active')) loadCandidates();
+        if (document.getElementById('page-dashboard').classList.contains('active')) loadDashboard();
+      } else if (ev.type === 'candidate:scored') {
+        toast(`AI 评分完成（候选人 ID：${ev.candidateId?.slice(0,8)}…）`);
+      }
+    } catch {}
+  };
+  ws.onclose = () => {
+    document.getElementById('wsDot').style.background='#dc2626';
+    document.getElementById('wsBadge').textContent='WS 断开';
+    document.getElementById('wsBadge').className='ws-badge';
+    setTimeout(initWS, 4000);
+  };
+  ws.onerror = () => ws.close();
+}
+
+// ══════════════════════════════════════════════════════
+// DASHBOARD
+// ══════════════════════════════════════════════════════
+async function loadDashboard() {
+  try {
+    const [stats, emailStats] = await Promise.all([
+      fetch(`${API}/api/candidates/stats`).then(r=>r.json()),
+      fetch(`${API}/api/email/stats`).then(r=>r.json()).catch(()=>null),
+    ]);
+
+    // Stat cards
+    document.getElementById('s-total').textContent = stats.total ?? 0;
+    document.getElementById('s-gradeA').textContent = stats.byGrade?.A ?? 0;
+    document.getElementById('s-shortlisted').textContent = stats.byStatus?.shortlisted ?? 0;
+    document.getElementById('s-interviewed').textContent = stats.byStatus?.interviewed ?? 0;
+    document.getElementById('s-hired').textContent = stats.byStatus?.hired ?? 0;
+    document.getElementById('s-emails').textContent = emailStats?.emails?.total ?? 0;
+
+    // Pipeline
+    renderPipeline(stats.byStatus || {});
+
+    // Charts
+    renderCharts(stats, emailStats);
+
+    // Recent candidates
+    const recent = await fetch(`${API}/api/candidates`).then(r=>r.json());
+    renderRecent(recent.slice(0, 10));
+  } catch(e) {
+    toast('Dashboard 加载失败：' + e.message, 'error');
+  }
+}
+
+function renderPipeline(byStatus) {
+  const stages = [
+    {key:'new',label:'未处理',color:'#2563eb'},
+    {key:'screening',label:'筛选中',color:'#d97706'},
+    {key:'shortlisted',label:'已入围',color:'#16a34a'},
+    {key:'interviewed',label:'已面试',color:'#7c3aed'},
+    {key:'hired',label:'已录用',color:'#0891b2'},
+  ];
+  let html = '<div class="pipeline">';
+  stages.forEach((s,i) => {
+    html += `<div class="pipeline-stage"><div class="p-num" style="color:${s.color}">${byStatus[s.key]||0}</div><div class="p-label">${s.label}</div></div>`;
+    if (i < stages.length-1) html += '<div class="pipeline-arrow">→</div>';
+  });
+  const rejected = byStatus.rejected || 0;
+  html += `<div class="pipeline-arrow" style="margin-left:16px">⛔</div><div class="pipeline-stage"><div class="p-num" style="color:#dc2626">${rejected}</div><div class="p-label">已淘汰</div></div>`;
+  html += '</div>';
+  document.getElementById('pipelineWrap').innerHTML = html;
+}
+
+function renderCharts(stats, emailStats) {
+  const COLORS = ['#2563eb','#16a34a','#d97706','#dc2626','#7c3aed','#0891b2','#db2777','#64748b'];
+
+  const mkChart = (id, type, labels, data, colors) => {
+    if (charts[id]) charts[id].destroy();
+    const ctx = document.getElementById(id)?.getContext('2d');
+    if (!ctx) return;
+    charts[id] = new Chart(ctx, {
+      type, data: {
+        labels,
+        datasets: [{data, backgroundColor: colors || COLORS, borderWidth: type==='doughnut'?2:0, borderRadius: type==='bar'?4:0}]
+      },
+      options: {
+        responsive:true, maintainAspectRatio:true,
+        plugins: {legend:{position: type==='doughnut'?'right':'top', labels:{font:{size:11},boxWidth:12}}},
+        scales: type!=='doughnut' ? {x:{grid:{display:false},ticks:{font:{size:11}}},y:{ticks:{font:{size:11}},beginAtZero:true}} : {}
+      }
+    });
+  };
+
+  // Status bar
+  const statKeys = ['new','screening','shortlisted','interviewed','hired','rejected'];
+  const statLabels = ['未处理','筛选中','已入围','已面试','已录用','已淘汰'];
+  mkChart('chartStatus','bar', statLabels, statKeys.map(k=>stats.byStatus?.[k]||0), ['#2563eb','#d97706','#16a34a','#7c3aed','#0891b2','#dc2626']);
+
+  // Grade doughnut
+  const grades = ['A','B','C','D','F','unscored'];
+  const gColors = ['#f59e0b','#22c55e','#3b82f6','#94a3b8','#ef4444','#e2e8f0'];
+  mkChart('chartGrade','doughnut', grades, grades.map(g=>stats.byGrade?.[g]||0), gColors);
+
+  // JLPT bar
+  const levels = ['N1','N2','N3','N4','N5'];
+  const jColors = ['#db2777','#d97706','#16a34a','#2563eb','#7c3aed'];
+  mkChart('chartJlpt','bar', levels, levels.map(l=>stats.byJlptLevel?.[l]||0), jColors);
+
+  // Tier bar
+  const tiers = ['S','A','B','C','D'];
+  const tColors = ['#db2777','#d97706','#16a34a','#2563eb','#94a3b8'];
+  mkChart('chartTier','bar', tiers, tiers.map(t=>stats.byUniversityTier?.[t]||0), tColors);
+}
+
+function renderRecent(rows) {
+  const tbody = document.getElementById('recentBody');
+  if (!rows.length) { tbody.innerHTML = '<tr><td colspan="6" class="empty-state">暂无数据</td></tr>'; return; }
+  tbody.innerHTML = rows.map(r => `<tr onclick="openCandidate('${r.id}')">
+    <td><strong>${esc(r.name)}</strong>${r.email?`<div class="text-sm text-muted">${esc(r.email)}</div>`:''}</td>
+    <td>${tierBadge(r.universityTier)}${r.university?`<div class="text-sm text-muted">${esc(r.university)}</div>`:''}</td>
+    <td>${jlptBadge(r.jlptLevel)}</td>
+    <td>${statusBadge(r.status)}</td>
+    <td>${r.totalScore!=null?`<strong>${r.totalScore.toFixed(1)}</strong> `:''}${gradeBadge(r.grade)}</td>
+    <td class="text-muted text-sm">${fmtDate(r.createdAt)}</td>
+  </tr>`).join('');
+}
+
+// ══════════════════════════════════════════════════════
+// CANDIDATES
+// ══════════════════════════════════════════════════════
+function debouncedSearch() {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(loadCandidates, 350);
+}
+
+async function loadCandidates() {
+  const q = document.getElementById('searchQ').value.trim();
+  const tbody = document.getElementById('candidatesBody');
+  tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--muted)">加载中...</td></tr>';
+
+  try {
+    let rows;
+    if (q) {
+      rows = await fetch(`${API}/api/candidates/search?q=${encodeURIComponent(q)}&limit=100`).then(r=>r.json());
+    } else {
+      const params = new URLSearchParams();
+      const pos = document.getElementById('fPosition').value;
+      const st = document.getElementById('fStatus').value;
+      const gr = document.getElementById('fGrade').value;
+      const ti = document.getElementById('fTier').value;
+      const jl = document.getElementById('fJlpt').value;
+      if (pos) params.set('positionId', pos);
+      if (st) params.set('status', st);
+      if (gr) params.set('grade', gr);
+      if (ti) params.set('universityTier', ti);
+      if (jl) params.set('jlptLevel', jl);
+      rows = await fetch(`${API}/api/candidates?${params}`).then(r=>r.json());
+    }
+
+    if (!rows.length) {
+      tbody.innerHTML = '<tr><td colspan="7" class="empty-state">没有符合条件的候选人</td></tr>';
+      return;
+    }
+    const relocIcon = v => v===true?'<span style="color:#16a34a">✓ 愿意</span>':v===false?'<span style="color:#dc2626">✗ 不愿</span>':'<span style="color:#ccc">—</span>';
+    tbody.innerHTML = rows.map(r => `<tr onclick="openCandidate('${r.id}')">
+      <td><strong>${esc(r.name)}</strong>${r.email?`<div class="text-sm text-muted">${esc(r.email)}</div>`:''}</td>
+      <td>${tierBadge(r.universityTier)}${r.university?`<div class="text-sm text-muted" style="margin-top:2px">${esc(r.university)}</div>`:''}</td>
+      <td>${jlptBadge(r.jlptLevel)}</td>
+      <td>${r.educationLevel?`<div class="text-sm">${esc(r.educationLevel)}</div>`:'<span style="color:#ccc">—</span>'}${r.major?`<div class="text-sm text-muted">${esc(r.major)}</div>`:''}</td>
+      <td>${r.age!=null?`<div class="text-sm">${r.age}岁</div>`:''}${r.workYears!=null?`<div class="text-sm text-muted">${r.workYears===0?'应届':r.workYears+'年'}</div>`:'<span style="color:#ccc">—</span>'}</td>
+      <td>${relocIcon(r.relocationWilling)}</td>
+      <td>${statusBadge(r.status)}</td>
+      <td>${r.totalScore!=null?`<strong>${r.totalScore.toFixed(1)}</strong> `:''}${gradeBadge(r.grade)}</td>
+      <td class="text-muted text-sm">${fmtDate(r.createdAt)}</td>
+      <td onclick="event.stopPropagation()">
+        <button class="btn btn-ghost btn-sm" onclick="openCandidate('${r.id}')">详情</button>
+      </td>
+    </tr>`).join('');
+  } catch(e) { tbody.innerHTML = `<tr><td colspan="7" class="empty-state">加载失败：${esc(e.message)}</td></tr>`; }
+}
+
+async function exportCsv() {
+  const params = new URLSearchParams();
+  const pos = document.getElementById('fPosition').value;
+  const st = document.getElementById('fStatus').value;
+  const gr = document.getElementById('fGrade').value;
+  const ti = document.getElementById('fTier').value;
+  const jl = document.getElementById('fJlpt').value;
+  if (pos) params.set('positionId', pos);
+  if (st) params.set('status', st);
+  if (gr) params.set('grade', gr);
+  if (ti) params.set('universityTier', ti);
+  if (jl) params.set('jlptLevel', jl);
+  const url = `${API}/api/candidates/export?${params}`;
+  window.open(url, '_blank');
+  toast('CSV 导出中...', 'success');
+}
+
+// Candidate detail modal
+async function openCandidate(id) {
+  currentCandidateId = id;
+  document.getElementById('modalName').textContent = '加载中...';
+  document.getElementById('modalBody').innerHTML = '<div style="text-align:center;padding:40px;color:var(--muted)">加载中...</div>';
+  openModal('candidateModal');
+
+  try {
+    const c = await fetch(`${API}/api/candidates/${id}`).then(r=>r.json());
+    document.getElementById('modalName').textContent = c.name;
+
+    const score = c.scores?.[0];
+    const scoreBar = (label, val, color) => `
+      <div class="score-row">
+        <span class="score-label">${label}</span>
+        <div class="score-bar-wrap"><div class="score-bar" style="width:${Math.max(0,Math.min(100,val||0))}%;background:${color}"></div></div>
+        <span class="score-num">${val!=null?val.toFixed(1):'—'}</span>
+      </div>`;
+
+    document.getElementById('modalBody').innerHTML = `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:16px">
+        <div>
+          <div class="text-sm text-muted" style="margin-bottom:6px">基本信息（LLM 提取）</div>
+          <div style="display:flex;flex-direction:column;gap:5px">
+            ${c.email?`<div class="text-sm">📧 ${esc(c.email)}</div>`:''}
+            ${c.phone?`<div class="text-sm">📞 ${esc(c.phone)}</div>`:'<div class="text-sm text-muted">📞 手机号未提取</div>'}
+            ${c.age!=null?`<div class="text-sm">🎂 ${c.age} 岁</div>`:''}
+            ${c.gender?`<div class="text-sm">👤 ${esc(c.gender)}</div>`:''}
+            ${c.educationLevel?`<div class="text-sm">🎓 ${esc(c.educationLevel)}${c.major?' · '+esc(c.major):''}</div>`:''}
+            ${c.workYears!=null?`<div class="text-sm">💼 工作经验 ${c.workYears===0?'应届':c.workYears+'年'}</div>`:''}
+            ${c.relocationWilling!=null?`<div class="text-sm">${c.relocationWilling?'✅ 愿意赴日/外地':'❌ 不愿赴日/外地'}</div>`:'<div class="text-sm text-muted">🌏 赴日意向未提及</div>'}
+          </div>
+        </div>
+        <div>
+          <div class="text-sm text-muted" style="margin-bottom:6px">院校 / 日语能力</div>
+          <div style="display:flex;flex-direction:column;gap:6px">
+            ${c.university?`<div class="text-sm">🏫 ${esc(c.university)}</div>`:'<div class="text-sm text-muted">院校未识别</div>'}
+            <div>${tierBadge(c.universityTier)} ${jlptBadge(c.jlptLevel)}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin:14px 0">
+        <div>
+          <div class="text-sm text-muted" style="margin-bottom:8px">状态更新</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            ${['new','screening','shortlisted','interviewed','hired','rejected'].map(s=>
+              `<button class="btn btn-ghost btn-sm${c.status===s?' btn-primary':''}" onclick="updateStatus('${id}','${s}')">${STATUS_LABEL[s]}</button>`
+            ).join('')}
+          </div>
+        </div>
+        <div>
+          <div class="text-sm text-muted" style="margin-bottom:4px">备注</div>
+          <div style="display:flex;gap:6px">
+            <input type="text" id="notesInput" value="${esc(c.notes||'')}" placeholder="添加备注..." style="flex:1;padding:6px 10px;border:1.5px solid var(--border);border-radius:6px;font-size:.85rem"/>
+            <button class="btn btn-ghost btn-sm" onclick="saveNotes('${id}')">保存</button>
+          </div>
+        </div>
+      </div>
+
+      ${score ? `
+      <div class="divider"></div>
+      <div style="margin:14px 0">
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px">
+          <div style="font-size:2rem;font-weight:800;color:var(--primary)">${score.totalScore?.toFixed(1)}</div>
+          <div>${gradeBadge(score.grade)}</div>
+          <div class="text-sm text-muted" style="margin-left:auto">AI 综合评分</div>
+        </div>
+        <div class="score-section">
+          ${scoreBar('必备技能', score.mustScore, '#2563eb')}
+          ${scoreBar('加分项', score.niceScore, '#16a34a')}
+          ${scoreBar('院校分', score.educationScore, '#d97706')}
+          ${scoreBar('扣分（×0.1）', score.rejectPenalty, '#dc2626')}
+        </div>
+        ${score.matchedSkills?.length?`<div style="margin-bottom:8px"><span class="text-sm text-muted">匹配技能：</span>${score.matchedSkills.map(s=>`<span class="tag tag-must">${esc(s)}</span>`).join('')}</div>`:''}
+        ${score.missingSkills?.length?`<div style="margin-bottom:8px"><span class="text-sm text-muted">缺少技能：</span>${score.missingSkills.map(s=>`<span class="tag tag-missing">${esc(s)}</span>`).join('')}</div>`:''}
+        ${score.explanation?`<div class="card" style="background:var(--light);margin-top:10px;font-size:.85rem;color:var(--text)">${esc(score.explanation)}</div>`:''}
+      </div>` : '<div class="text-sm text-muted" style="margin:12px 0">暂无 AI 评分数据</div>'}
+
+      ${c.skills?.length?`<div class="divider"></div><div style="margin:10px 0"><span class="text-sm text-muted">技能标签：</span>${c.skills.map(s=>`<span class="tag tag-nice">${esc(s)}</span>`).join('')}</div>`:''}
+
+      <div style="margin-top:8px;text-align:right">
+        <span class="text-sm text-muted">登录时间：${fmtDate(c.createdAt)}</span>
+      </div>
+    `;
+  } catch(e) {
+    document.getElementById('modalBody').innerHTML = `<div class="empty-state">加载失败：${esc(e.message)}</div>`;
+  }
+}
+
+async function updateStatus(id, status) {
+  try {
+    await fetch(`${API}/api/candidates/${id}`, {method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({status})});
+    toast('状态已更新', 'success');
+    openCandidate(id); // refresh modal
+    if (document.getElementById('page-candidates').classList.contains('active')) loadCandidates();
+  } catch { toast('更新失败', 'error'); }
+}
+
+async function saveNotes(id) {
+  const notes = document.getElementById('notesInput')?.value || '';
+  try {
+    await fetch(`${API}/api/candidates/${id}`, {method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({notes})});
+    toast('备注已保存', 'success');
+  } catch { toast('保存失败', 'error'); }
+}
+
+// ══════════════════════════════════════════════════════
+// POSITIONS
+// ══════════════════════════════════════════════════════
+async function loadPositions() {
+  try {
+    positions = await fetch(`${API}/api/positions`).then(r=>r.json());
+    renderPositions();
+  } catch(e) { toast('职位加载失败', 'error'); }
+}
+
+function renderPositions() {
+  const g = document.getElementById('positionsGrid');
+  if (!positions.length) { g.innerHTML = '<div class="empty-state">暂无职位，点击右上角创建</div>'; return; }
+  const statusColor = {open:'#16a34a',closed:'#dc2626',draft:'#d97706'};
+  const statusLabel = {open:'开放',closed:'已关闭',draft:'草稿'};
+  g.innerHTML = positions.map(p => `
+    <div class="card" style="cursor:default">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px">
+        <div>
+          <div style="font-weight:700;font-size:.95rem">${esc(p.title)}</div>
+          ${p.department?`<div class="text-sm text-muted">${esc(p.department)}</div>`:''}
+        </div>
+        <span style="font-size:.75rem;padding:2px 8px;border-radius:4px;background:${statusColor[p.status]||'#ccc'}20;color:${statusColor[p.status]||'#666'};border:1px solid ${statusColor[p.status]||'#ccc'}40;font-weight:600">${statusLabel[p.status]||p.status}</span>
+      </div>
+      ${p.description?`<div class="text-sm text-muted" style="margin-bottom:10px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${esc(p.description)}</div>`:''}
+      <div style="margin-bottom:10px">
+        ${(p.skillConfig?.must||[]).map(s=>`<span class="tag tag-must">${esc(s)}</span>`).join('')}
+        ${(p.skillConfig?.nice||[]).map(s=>`<span class="tag tag-nice">${esc(s)}</span>`).join('')}
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button class="btn btn-ghost btn-sm" onclick="openPositionModal('${p.id}')">✏ 编辑</button>
+        <button class="btn btn-danger btn-sm" onclick="deletePosition('${p.id}','${esc(p.title)}')">🗑</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+// Position skills state
+const skillLists = {must:[], nice:[], reject:[]};
+
+// ── Scoring Weights ────────────────────────────────────────────
+function updateWeightDisplay() {
+  const ids = ['wMust','wNice','wEdu','wReject'];
+  const labels = ['must','nice','edu','reject'];
+  let sum = 0;
+  ids.forEach((id,i) => {
+    const v = parseFloat(document.getElementById(id).value);
+    document.getElementById(id+'Val').textContent = v.toFixed(2);
+    if (labels[i] !== 'reject') sum += v; else sum -= v; // reject is subtracted
+  });
+  const must = parseFloat(document.getElementById('wMust').value);
+  const nice = parseFloat(document.getElementById('wNice').value);
+  const edu  = parseFloat(document.getElementById('wEdu').value);
+  const rej  = parseFloat(document.getElementById('wReject').value);
+  const posSum = (must + nice + edu).toFixed(2);
+  const hint = document.getElementById('weightSumHint');
+  const isOk = Math.abs(must + nice + edu - 1.0) < 0.01;
+  hint.textContent = `正项合计（must+nice+edu）：${posSum}${isOk?' ✓':'（建议调整为 1.0）'} | 公式：总分 = must×${must.toFixed(2)} + nice×${nice.toFixed(2)} + edu×${edu.toFixed(2)} − reject×${rej.toFixed(2)}`;
+  hint.className = 'weight-sum' + (isOk ? '' : ' warn');
+}
+
+function setWeights(w) {
+  document.getElementById('wMust').value = w.must ?? 0.5;
+  document.getElementById('wNice').value = w.nice ?? 0.2;
+  document.getElementById('wEdu').value  = w.education ?? 0.2;
+  document.getElementById('wReject').value = w.reject ?? 0.1;
+  updateWeightDisplay();
+}
+
+function getWeights() {
+  return {
+    must: parseFloat(document.getElementById('wMust').value),
+    nice: parseFloat(document.getElementById('wNice').value),
+    education: parseFloat(document.getElementById('wEdu').value),
+    reject: parseFloat(document.getElementById('wReject').value),
+  };
+}
+
+function renderSkillTags(type) {
+  const colors = {must:'tag-must',nice:'tag-nice',reject:'tag-reject'};
+  document.getElementById(type+'Tags').innerHTML = skillLists[type].map((s,i)=>
+    `<span class="skill-tag ${colors[type]}">${esc(s)}<button onclick="removeSkill('${type}',${i})">×</button></span>`
+  ).join('');
+}
+function addSkill(e, type) { if(e.key==='Enter'){e.preventDefault();addSkillBtn(type);} }
+function addSkillBtn(type) {
+  const inp = document.getElementById(type+'Input');
+  const val = inp.value.trim();
+  if (val && !skillLists[type].includes(val)) { skillLists[type].push(val); renderSkillTags(type); }
+  inp.value = '';
+}
+function removeSkill(type, idx) { skillLists[type].splice(idx,1); renderSkillTags(type); }
+
+function openPositionModal(id) {
+  ['must','nice','reject'].forEach(t => { skillLists[t]=[]; renderSkillTags(t); });
+  document.getElementById('posId').value = '';
+  document.getElementById('posTitle').value = '';
+  document.getElementById('posDept').value = '';
+  document.getElementById('posDesc').value = '';
+  document.getElementById('posStatus').value = 'open';
+  document.getElementById('posLocale').value = 'zh';
+  document.getElementById('posModalTitle').textContent = id ? '编辑职位' : '新建职位';
+  setWeights({ must: 0.5, nice: 0.2, education: 0.2, reject: 0.1 }); // defaults
+
+  if (id) {
+    const p = positions.find(x=>x.id===id);
+    if (p) {
+      document.getElementById('posId').value = p.id;
+      document.getElementById('posTitle').value = p.title;
+      document.getElementById('posDept').value = p.department||'';
+      document.getElementById('posDesc').value = p.description||'';
+      document.getElementById('posStatus').value = p.status;
+      document.getElementById('posLocale').value = p.locale||'zh';
+      ['must','nice','reject'].forEach(t => { skillLists[t]=[...(p.skillConfig?.[t]||[])]; renderSkillTags(t); });
+      if (p.scoringWeights) setWeights(p.scoringWeights);
+    }
+  }
+  openModal('positionModal');
+}
+
+async function savePosition() {
+  const id = document.getElementById('posId').value;
+  const title = document.getElementById('posTitle').value.trim();
+  if (!title) { toast('请输入职位名称', 'error'); return; }
+
+  const body = {
+    title,
+    department: document.getElementById('posDept').value.trim()||null,
+    description: document.getElementById('posDesc').value.trim()||null,
+    status: document.getElementById('posStatus').value,
+    locale: document.getElementById('posLocale').value,
+    skillConfig: {must:[...skillLists.must], nice:[...skillLists.nice], reject:[...skillLists.reject]},
+    scoringWeights: getWeights(),
+  };
+
+  try {
+    if (id) {
+      await fetch(`${API}/api/positions/${id}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+      toast('职位已更新', 'success');
+    } else {
+      await fetch(`${API}/api/positions`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+      toast('职位已创建', 'success');
+    }
+    closeModal('positionModal');
+    loadPositions();
+    loadPositionSelects();
+  } catch(e) { toast('保存失败：'+e.message, 'error'); }
+}
+
+async function deletePosition(id, name) {
+  if (!confirm(`确认删除职位「${name}」？此操作不可撤销。`)) return;
+  try {
+    await fetch(`${API}/api/positions/${id}`,{method:'DELETE'});
+    toast('职位已删除');
+    loadPositions();
+  } catch { toast('删除失败','error'); }
+}
+
+// ══════════════════════════════════════════════════════
+// POSITION SELECTS (shared)
+// ══════════════════════════════════════════════════════
+async function loadPositionSelects() {
+  if (!positions.length) positions = await fetch(`${API}/api/positions`).then(r=>r.json()).catch(()=>[]);
+  const opts = positions.map(p=>`<option value="${p.id}">${esc(p.title)}</option>`).join('');
+  ['fPosition','uploadPosition','pollPosition'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const prefix = id==='fPosition' ? '<option value="">全部职位</option>' : '<option value="">请选择职位...</option>';
+    el.innerHTML = prefix + opts;
+  });
+}
+
+// ══════════════════════════════════════════════════════
+// UPLOAD
+// ══════════════════════════════════════════════════════
+const dropZone = document.getElementById('dropZone');
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => { e.preventDefault(); dropZone.classList.remove('drag-over'); handleFiles(e.dataTransfer.files); });
+
+function handleFiles(files) {
+  for (const f of files) {
+    if (!f.name.match(/\.(pdf|doc|docx)$/i)) { toast(`不支持的格式：${f.name}`,'error'); continue; }
+    pendingFiles.push({file:f, status:'pending'});
+  }
+  renderUploadList();
+  document.getElementById('uploadBtn').disabled = pendingFiles.length === 0;
+}
+
+function renderUploadList() {
+  const list = document.getElementById('uploadList');
+  list.innerHTML = pendingFiles.map((item, i) => {
+    const cls = item.status==='done'?'status-done':item.status==='error'?'status-error':item.status==='uploading'?'status-uploading':'';
+    const label = {pending:'待上传', uploading:'上传中...', done:'✓ 完成', error:'✗ 失败'}[item.status]||'';
+    return `<div class="upload-item">
+      <span style="font-size:.9rem">📄 ${esc(item.file.name)}</span>
+      <span class="text-sm text-muted">${(item.file.size/1024/1024).toFixed(1)} MB</span>
+      <span class="status ${cls}">${label}</span>
+      ${item.status==='pending'?`<button class="btn btn-ghost btn-sm" onclick="removeFile(${i})" style="margin-left:4px">✕</button>`:''}
+    </div>`;
+  }).join('');
+}
+function removeFile(i) { pendingFiles.splice(i,1); renderUploadList(); document.getElementById('uploadBtn').disabled=pendingFiles.length===0; }
+
+async function startUpload() {
+  const positionId = document.getElementById('uploadPosition').value;
+  const name = document.getElementById('uploadName').value.trim();
+  if (!positionId) { toast('请选择目标职位','error'); return; }
+  if (!name) { toast('请填写候选人姓名','error'); return; }
+
+  document.getElementById('uploadBtn').disabled = true;
+
+  for (let i=0; i<pendingFiles.length; i++) {
+    const item = pendingFiles[i];
+    if (item.status !== 'pending') continue;
+    item.status = 'uploading'; renderUploadList();
+
+    const fd = new FormData();
+    fd.append('file', item.file);
+    fd.append('positionId', positionId);
+    fd.append('name', name);
+
+    try {
+      const res = await fetch(`${API}/api/resumes/upload`,{method:'POST',body:fd});
+      if (!res.ok) throw new Error(await res.text());
+      const data = await res.json();
+      item.status = 'done';
+      item.result = data;
+      toast(`${item.file.name} 上传成功，评分：${data.score?.grade||'—'}`, 'success');
+    } catch(e) {
+      item.status = 'error';
+      item.error = e.message;
+      toast(`${item.file.name} 上传失败`, 'error');
+    }
+    renderUploadList();
+  }
+  document.getElementById('uploadBtn').disabled = false;
+}
+
+// ══════════════════════════════════════════════════════
+// EMAIL
+// ══════════════════════════════════════════════════════
+async function triggerPoll() {
+  const positionId = document.getElementById('pollPosition').value;
+  if (!positionId) { toast('请选择目标职位','error'); return; }
+
+  const btn = document.getElementById('pollBtn');
+  btn.disabled = true;
+  btn.textContent = '📬 收取中...';
+  document.getElementById('pollResult').innerHTML = '';
+
+  try {
+    const res = await fetch(`${API}/api/email/poll`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({positionId})});
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error||'Unknown error');
+    document.getElementById('pollResult').innerHTML = `
+      <div class="card" style="background:#f0fdf4;border-left:4px solid #16a34a">
+        <strong>✓ 轮询完成</strong><br>
+        <span class="text-sm">本次新增候选人：<strong>${data.count||0}</strong> 人</span>
+        ${data.candidateIds?.length ? `<div class="text-sm text-muted" style="margin-top:4px">IDs：${data.candidateIds.map(id=>id.slice(0,8)).join(', ')}...</div>` : ''}
+      </div>`;
+    toast(`邮件轮询完成，新增 ${data.count||0} 名候选人`, 'success');
+    loadEmailStats();
+  } catch(e) {
+    document.getElementById('pollResult').innerHTML = `<div class="card" style="background:#fff1f2;border-left:4px solid #dc2626"><strong>✗ 轮询失败</strong><br><span class="text-sm">${esc(e.message)}</span></div>`;
+    toast('轮询失败：'+e.message, 'error');
+  } finally {
+    btn.disabled = false; btn.textContent = '📬 开始收取邮件';
+  }
+}
+
+async function loadEmailStats() {
+  const card = document.getElementById('emailStatsCard');
+  const content = document.getElementById('emailStatsContent');
+  card.style.display = 'block';
+  content.innerHTML = '加载中...';
+  try {
+    const d = await fetch(`${API}/api/email/stats`).then(r=>r.json());
+    content.innerHTML = `
+      <div class="email-stat-row">
+        <div class="email-stat-chip">邮件总计 <strong>${d.emails?.total||0}</strong></div>
+        <div class="email-stat-chip">简历邮件 <strong>${d.emails?.byClassification?.resume||0}</strong></div>
+        <div class="email-stat-chip">非简历 <strong>${d.emails?.byClassification?.not_resume||0}</strong></div>
+        <div class="email-stat-chip">不确定 <strong>${d.emails?.byClassification?.uncertain||0}</strong></div>
+      </div>
+      <div class="email-stat-row">
+        <div class="email-stat-chip">候选人总计 <strong>${d.candidates?.total||0}</strong></div>
+        <div class="email-stat-chip">已评分 <strong>${d.candidates?.withScore||0}</strong></div>
+        <div class="email-stat-chip">待评分 <strong>${d.candidates?.withoutScore||0}</strong></div>
+      </div>
+      <div class="email-stat-row">
+        <div class="email-stat-chip">简历文件 <strong>${d.resumes?.total||0}</strong></div>
+        <div class="email-stat-chip">有文件 <strong>${d.resumes?.withFile||0}</strong></div>
+        <div class="email-stat-chip">无文件 <strong>${d.resumes?.withoutFile||0}</strong></div>
+      </div>
+      <div class="divider"></div>
+      <div style="font-size:.8rem;color:var(--muted)">处理状态明细：</div>
+      <div class="email-stat-row" style="margin-top:6px">
+        ${Object.entries(d.emails?.byStatus||{}).map(([k,v])=>`<div class="email-stat-chip">${k} <strong>${v}</strong></div>`).join('')}
+      </div>
+    `;
+  } catch(e) { content.innerHTML = `<div class="text-muted">加载失败：${esc(e.message)}</div>`; }
+}
+
+// ══════════════════════════════════════════════════════
+// INIT
+// ══════════════════════════════════════════════════════
+(async () => {
+  await loadPositionSelects();
+  await loadDashboard();
+  initWS();
+})();
+</script>
+</body>
+</html>
